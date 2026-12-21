@@ -120,7 +120,7 @@ If the sprint file for THIS session exists (`sprint.txt` if exclusive, `sprint-<
 2. For EACH item, compare it with the real state just synced (2b): done/validated → in `DONE.md`/`FIXED.md`? implemented-not-validated → `TO_TEST.md`? still open? superseded/no longer valid?
 3. **Prune**: REMOVE the completed/validated items and the superseded ones; UPDATE the partial ones to the real state (with a note); keep ONLY what truly remains to do.
 4. If after the prune it is empty (all done): leave just the header/comment and flag it — a sprint full of already-done stuff is a plan that **LIES** to the next `/startsession`.
-5. The prune **removes/updates, does not add**: new work goes to `TODO.md`, not to the sprint.
+5. The prune **removes/updates, does not add**: new work goes to `TODO.md`, not to the sprint. **MANDATORY EXCEPTION (user rule 2026-12-21: "put them at the top of the sprint, otherwise we forget them")**: **serious problems that emerged in the session** — **security** findings (including the automated reviews on commit/push), data at risk, blocking bugs — are written as the **FIRST items at the TOP of the sprint** (section `# === 0. ISSUES FOUND — BEFORE ANYTHING ELSE ===`, with file:line and the proposed fix), in addition to `TO_FIX.md`. If the sprint does not exist, create it with that section.
 6. **STAMP the prune (MANDATORY — makes the prune script-verifiable, not just skippable prose):** after re-pruning, run
    ```bash
    SPRINT_FILE=$(${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh sprint-file "<NAME>")   # sprint.txt | sprint-<NAME>.txt
@@ -243,9 +243,19 @@ For each entry, apply the heuristic:
 - `### Reusable Solutions` — a complete solution to a recurring problem
 (`general.md`/`preferences.md`/`design.md` may have fewer sub-sections; follow the file's existing structure.)
 
-#### 3b: Show the classification and ask for confirmation
+#### 3b: Have the user REVIEW the lessons (FULL text, not labels)
 
-**MANDATORY OUTPUT:**
+> User rule 2026-12-21 (said several times, forcefully): "you keep mentioning the lessons and never show them to me". A one-line label with a destination is NOT a review: the user must be able to read **exactly what will be written**, understand **where it comes from**, and decide item by item.
+
+For EACH lesson show, in plain language (no unexplained jargon):
+1. **Where it comes from**: the concrete episode from the session, in 1–2 sentences (what happened, what went wrong or right).
+2. **EXACT text** that will be written to the file, in full, in a quoted block — word for word as it will end up in the file.
+3. **Where it goes** (file + section) and **why there** (universal principle → global; specific fact → local).
+4. Options for THAT item: ✅ write · ✏️ correct (text or destination) · 🗑 discard.
+
+Never close with a generic "confirm?" over a list of labels: the user approves item by item after READING them.
+
+**MANDATORY OUTPUT (minimum format for each item):**
 ```
 📝 New rules/lessons that emerged in this session:
 
