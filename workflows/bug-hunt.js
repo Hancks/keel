@@ -8,14 +8,24 @@ export const meta = {
 }
 
 // ---- input (from the command's args) ----
-const lenses = (args && Array.isArray(args.lenses) && args.lenses.length) ? args.lenses : ['correctness', 'robustness']
-const targetFiles = (args && Array.isArray(args.targetFiles)) ? args.targetFiles : []
-const targetLabel = (args && args.targetLabel) || (targetFiles.length ? targetFiles.join(', ') : '(whole project)')
-const exposureModel = (args && args.exposureModel) || 'unknown'
-const requirementsSource = (args && args.requirementsSource) || null
-const maxPerLens = (args && Number.isInteger(args.maxPerLens)) ? args.maxPerLens : 12
+// `args` can arrive as a structured OBJECT {lenses,targetFiles,...} OR as a free STRING
+// (common misuse: the skill/model passes a description). A string must NOT be ignored (meta-bug fix
+// 2026-08-19: before → silent "whole project"): we extract explicit paths from it as targetFiles
+// and pass it WHOLE as focusHint to the finders, so the requested scope is honored anyway.
+const argsObj = (args && typeof args === 'object' && !Array.isArray(args)) ? args : {}
+const argsStr = (typeof args === 'string') ? args : ''
+const pathsFromStr = argsStr ? (argsStr.match(/[\w./~-]*\/[\w./-]+\.[A-Za-z0-9]+/g) || []) : []
+const focusHint = argsStr || argsObj.focusHint || ''
+
+const lenses = (Array.isArray(argsObj.lenses) && argsObj.lenses.length) ? argsObj.lenses : ['correctness', 'robustness']
+const targetFiles = Array.isArray(argsObj.targetFiles) ? argsObj.targetFiles : (pathsFromStr.length ? pathsFromStr : [])
+const targetLabel = argsObj.targetLabel
+  || (targetFiles.length ? targetFiles.join(', ') : (argsStr ? `(hint: ${argsStr.slice(0, 60)}…)` : '(whole project)'))
+const exposureModel = argsObj.exposureModel || 'unknown'
+const requirementsSource = argsObj.requirementsSource || null
+const maxPerLens = Number.isInteger(argsObj.maxPerLens) ? argsObj.maxPerLens : 12
 // functional flows (expected-result method): [{ label, spec }]
-const functionalFlows = (args && Array.isArray(args.functionalFlows)) ? args.functionalFlows : []
+const functionalFlows = Array.isArray(argsObj.functionalFlows) ? argsObj.functionalFlows : []
 
 // "bug" lenses (adversarial refutation) vs "non-bug" lenses (validate the observation)
 const BUG_LENSES = ['security', 'permissions', 'data', 'robustness', 'correctness']
@@ -78,6 +88,7 @@ function finderPrompt(lens) {
     `You are the bug-hunt finder. ASSIGNED LENS: **${lens}**.`,
     `Project exposure model: **${exposureModel}** (use it to estimate impact sensibly for THIS kind of codebase).`,
     target,
+    focusHint ? `User-requested focus/scope (NARROW to this — do not widen to the whole project if there is a precise target here):\n${focusHint}` : '',
     reqLine,
     `Search ONLY with the "${lens}" lens. Cite REAL lines (open them before citing). At most ${maxPerLens} findings, keep the strongest. If there is nothing real, return findings: []. Follow your format Area·File:lines·Scenario·Impact.`,
   ].filter(Boolean).join('\n\n')
@@ -93,6 +104,7 @@ function functionalFinderPrompt(flow) {
     `You are the bug-hunt finder. ASSIGNED FUNCTIONAL FLOW: **${label}**. Use the EXPECTED-RESULT METHOD.`,
     `Project exposure model: **${exposureModel}** (use it to estimate impact).`,
     target,
+    focusHint ? `User-requested focus/scope (NARROW to this):\n${focusHint}` : '',
     spec
       ? `Expected anchored to intent (the flow's spec/source):\n${spec}`
       : `WARNING: no spec for this flow → derive the expected from design-logs/README/spec; if you can only get it from the code under test, mark it "(assumed, unverified)" inside the expected field and don't treat it as certain.`,
